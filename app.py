@@ -156,6 +156,14 @@ st.markdown(
     .app-footer a:hover {
         text-decoration: underline;
     }
+    
+        [data-testid="stMetric"], [data-testid="stForm"], [data-testid="stVerticalBlockBorderWrapper"] {
+            border-radius:16px;box-shadow:0 3px 12px #14254408;
+        }
+        .stButton button, .stDownloadButton button {border-radius:10px;font-weight:600}
+        [data-testid="stMainBlockContainer"] {max-width:1200px}
+        h1,h2,h3 {letter-spacing:-.025em}
+        :is(button,a):focus-visible {outline:3px solid #345BEB;outline-offset:3px}
     </style>
     """,
     unsafe_allow_html=True,
@@ -222,7 +230,7 @@ with st.sidebar:
         <div style="font-size: 0.82rem; opacity: 0.85; line-height: 1.5;">
             <strong>Developer</strong><br>
             Tuhid Khan<br>
-            <a href="https://github.com/TuhidKhan" target="_blank" style="color: #38bdf8; text-decoration: none;">GitHub</a> &nbsp;|&nbsp;
+            <a href="https://tuhidkhan.github.io/portfolio/" target="_blank" rel="noopener noreferrer">Back to portfolio</a> &nbsp;|&nbsp; <a href="https://github.com/TuhidKhan/handwritten-notes-to-digital-text" target="_blank" style="color: #38bdf8; text-decoration: none;">GitHub</a> &nbsp;|&nbsp;
             <a href="https://www.linkedin.com/in/tuhid-khan/" target="_blank" style="color: #38bdf8; text-decoration: none;">LinkedIn</a>
         </div>
         """,
@@ -270,16 +278,15 @@ if input_source_tab == "Upload Image File":
             # Use getvalue() so the byte stream is persistent across all reruns
             file_bytes = uploaded_file.getvalue()
             input_image_raw = load_image(file_bytes)
-            source_name = os.path.splitext(uploaded_file.name)[0]
+            import hashlib
+            source_name = "note_" + hashlib.sha256(file_bytes).hexdigest()[:12]
             st.session_state["cached_upload_image"] = input_image_raw
             st.session_state["cached_upload_name"] = source_name
         except Exception as e:
             st.error(f"Error loading image: {e}")
-    elif "cached_upload_image" in st.session_state:
-        # Retain uploaded image across button clicks and widget interactions
-        input_image_raw = st.session_state["cached_upload_image"]
-        source_name = st.session_state.get("cached_upload_name", "uploaded_note")
-    
+    else:
+        for key in ("cached_upload_image", "cached_upload_name", "ocr_result", "active_source_id"):
+            st.session_state.pop(key, None)
     st.caption("Tip: Clear photos with straight horizontal handwriting and good lighting produce the best OCR results.")
 
 else:
@@ -348,7 +355,7 @@ if input_image_raw is not None:
             result = run_ocr(
                 image=proc_bgr,
                 reader=reader,
-                save_output=True,
+                save_output=False,
                 base_name=source_name,
             )
             elapsed_time = round(time.time() - start_time, 3)
@@ -414,6 +421,9 @@ if input_image_raw is not None:
                 unsafe_allow_html=True,
             )
         
+        if res["average_confidence"] < 0.6:
+            st.warning("Low recognition confidence. Compare every line with the image and correct the text before downloading.")
+        st.caption("Confidence is the reader’s own score, not measured transcription accuracy.")
         # Editable Extracted Text Area
         extracted_text_value = st.text_area(
             "Extracted Digital Text (Editable)",
@@ -422,7 +432,7 @@ if input_image_raw is not None:
             help="You can review and edit the transcribed text directly.",
         )
         
-        # Actions: Download and Disk Persistence Notification
+        # Download the corrected transcript without storing a server-side copy.
         col_dl, col_info = st.columns([1, 2])
         
         with col_dl:
@@ -438,9 +448,7 @@ if input_image_raw is not None:
             )
             
         with col_info:
-            saved_path = res.get("saved_file")
-            if saved_path and os.path.exists(saved_path):
-                st.info(f"Output automatically archived to: {saved_path}")
+            st.caption("Download your corrections before leaving. No transcript is archived on the server.")
 
 else:
     st.info("Select an IAM benchmark sample above or upload an image to begin OCR processing.")
@@ -454,7 +462,7 @@ st.markdown(
     """
     <div class="app-footer">
         Developed by <strong>Tuhid Khan</strong> &nbsp;|&nbsp; 
-        <a href="https://github.com/TuhidKhan" target="_blank" rel="noopener noreferrer">GitHub</a> &nbsp;|&nbsp; 
+        <a href="https://tuhidkhan.github.io/portfolio/" target="_blank" rel="noopener noreferrer">Back to portfolio</a> &nbsp;|&nbsp; <a href="https://github.com/TuhidKhan/handwritten-notes-to-digital-text" target="_blank" rel="noopener noreferrer">GitHub</a> &nbsp;|&nbsp; 
         <a href="https://www.linkedin.com/in/tuhid-khan/" target="_blank" rel="noopener noreferrer">LinkedIn</a>
     </div>
     """,
